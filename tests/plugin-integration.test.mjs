@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
 import { Context } from '@deepseek-ai/cordis'
+import { LocalAttachmentStore } from '@deepseek-ai/dsh-attachment-local'
 import { LlmRuntime } from '@deepseek-ai/dsh-llm'
 
 import { apply, DISPLAY_NAME, PROVIDER } from '../src/index.js'
@@ -15,14 +16,15 @@ const sentThinking = body => Object.entries(thinkingFieldsOf(body)).filter(([, v
 
 // Keep the search-composition editor away from the developer's real profile:
 // profile detection scans $DSH_HOME/profiles, so point it at an empty sandbox.
-process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'dsh-kimi-test-'))
+const testHome = mkdtempSync(join(tmpdir(), 'dsh-kimi-test-'))
+process.env.DSH_HOME = testHome
+test.after(() => rmSync(testHome, { recursive: true, force: true }))
 
-function fakeContext() {
+function fakeContext(attachments = {}) {
   const registered = []
   const handled = []
   const searchProviders = []
   let credential
-  const attachments = {}
   const ctx = {
     credentials: {
       async resolve() { return credential === undefined ? undefined : { value: credential } },
@@ -382,6 +384,78 @@ function recordKimiRequests() {
 
 const drain = async stream => { for await (const _ of stream); }
 const question = [{ role: 'user', content: [{ type: 'text', text: 'Is the repository up to date?' }] }]
+
+test('the adapter supplies the host image limits for a screenshot', () => {
+  const host = fakeContext()
+  apply(host.ctx)
+  const { adapter } = host.registered[0]
+  const screenshot = { width: 726, height: 1286, mediaType: 'image/png', bytes: 1024 * 1024 }
+  const target = adapter.imageRequestTarget(PROVIDER, 'k3.1-pro', screenshot)
+  // 0.2.3 reserves 1/20 of the 20 MiB request budget including base64 overhead.
+  const limits = process.env.DSH_KIMI_TEST_HOST === 'dsh-0.2.3'
+    ? { maxImageBytes: 768 * 1024, imageTargetBytes: 768 * 1024 }
+    : { maxBytes: 1024 * 1024 }
+  assert.deepEqual(target, { width: 726, height: 1286, ...limits })
+})
+
+async function imageHost(t) {
+  const ctx = new Context()
+  t.after(() => ctx.fiber.dispose())
+  const attachments = new LocalAttachmentStore(ctx, { dshHome: testHome })
+  const data = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+  const attachment = await attachments.saveImage({ data, mediaType: 'image/png' })
+  const host = fakeContext(attachments)
+  await host.ctx.credentials.set(undefined, TEST_API_KEY)
+  apply(host.ctx)
+  const recorder = recordKimiRequests()
+  t.after(recorder.restore)
+  return { adapter: host.registered[0].adapter, attachments, attachment, requests: recorder.requests }
+}
+
+// #8: a tool's image is projected again on every turn that retains it.
+test('a read_image result reaches Kimi again on the next text turn', async t => {
+  const { adapter, attachments, attachment, requests } = await imageHost(t)
+  const model = 'k3.1-pro'
+  const history = [
+    ...question,
+    { role: 'assistant', source: { kind: 'model', provider: PROVIDER, model },
+      content: [{ type: 'tool-call', id: 'call1', name: 'read_image', arguments: '{}' }] },
+    { role: 'tool', toolCallId: 'call1', content: [{ type: 'image', attachment }] },
+  ]
+  const followUp = { role: 'user', content: [{ type: 'text', text: 'What did you see?' }] }
+  for (const messages of [history, [...history, followUp]]) {
+    await drain(adapter.stream({ provider: PROVIDER, model, messages }))
+  }
+  assert.equal(requests.length, 2)
+  // The local attachment store may transcode the PNG before sending it.
+  const target = adapter.imageRequestTarget(PROVIDER, model, attachment)
+  const projected = await attachments.readImageRequest(attachment, target)
+  const encoded = Buffer.from(projected.data).toString('base64')
+  for (const { url, init } of requests) {
+    assert.ok(url.startsWith(kimiModelUrl()))
+    assert.ok(init.body.includes(encoded), 'request must contain the projected tool image')
+  }
+  assert.ok(requests[1].init.body.includes('What did you see?'))
+})
+
+test('hosts with image count limits ask to offload ten images above fifty', async t => {
+  const { adapter, attachment, requests } = await imageHost(t)
+  const send = count => drain(adapter.stream({
+    provider: PROVIDER,
+    model: 'k3.1-pro',
+    messages: [{ role: 'user', content: Array.from({ length: count }, () => ({ type: 'image', attachment })) }],
+  }))
+  await send(50)
+  assert.equal(requests.length, 1)
+  if (process.env.DSH_KIMI_TEST_HOST === 'dsh-0.2.1') {
+    // This adapter enforces only the total byte limit.
+    await send(51)
+    assert.equal(requests.length, 2)
+    return
+  }
+  await assert.rejects(send(51), error => error.code === 'IMAGE_OFFLOAD_REQUIRED' && error.failure.offloadImages === 10)
+  assert.equal(requests.length, 1)
+})
 
 // Kimi Code's international site has its own API host. A key connected there
 // must reach it for every request, not only the model call.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.2 — 2026-12-12
+
+- Fix [#8](https://github.com/BaronCyrus/dsh-kimi-subscription/issues/8) on DSH 0.2.3-alpha.2. After a tool returned an image, each later request that retained it failed with `Image request maxImageBytes must be a positive integer.` Update the plugin, fully restart DSH and retry in the same conversation.
+- The plugin supplies a resolved pi-ai profile directly. A missing `requestImageBudgetCount` made the adapter divide by `undefined` and pass `NaN` to the attachment store. The profile now supplies DSH's divisor of 20 and both names for the per-image cap. The 20 MiB base64 budget allows 768 KiB per image on 0.2.3. Older adapters keep their 1 MiB target. Hosts that enforce a count limit can retain 50 images and request offloading in groups of ten.
+- Run the offline suite on DSH 0.2.3-alpha.2 as well as 0.2.2-rc.1 and 0.2.1-rc.5. Regression tests use each host's real adapter and local attachment store and intercept the outgoing requests. A separate 726 × 1286 PNG reproduced the error on 1.5.1 and reached both requests after the fix. No live Kimi call or desktop GUI test.
+- The manual publishing check reports the npm exchange status and fails on rejection. It discards the response body without logging it.
+
 ## 1.5.1 — 2026-11-08
 
 - Fix **Settings → Kimi subscription** showing 「无法读取 Kimi 订阅状态。」 on DSH 0.2.2 ([#7](https://github.com/BaronCyrus/dsh-kimi-subscription/issues/7), reported with a detailed analysis by [@ferrisching](https://github.com/ferrisching)). The account channel was never registered, so every `/kimi-subscription` request answered 405, and usage and the search preference failed with it. Connection's `rpc.handle` reads `webServer` on Connection's own fiber, which the official loader row does not give it. Since 1.3.6 the plugin had written the running server onto that fiber through private Cordis fields. DSH 0.2.2 ships Cordis 4.1.0, which looks services up elsewhere, so the write had no effect. The plugin now hands Connection's channel registration its own web context, which injects `webServer`. The route is still Connection's own, behind its Host/Origin check and authentication, and the plugin no longer modifies Connection or Cordis state.

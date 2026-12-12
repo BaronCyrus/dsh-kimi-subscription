@@ -7,7 +7,7 @@ import test from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import { Loader } from '@deepseek-ai/cordis-plugin-loader'
 import { applyEntryPatches } from '@deepseek-ai/cordis-plugin-include'
-import { HostConnectionService, inject as connectionInject } from '@deepseek-ai/dsh-client-connection'
+import * as currentConnection from '@deepseek-ai/dsh-client-connection'
 import { load } from 'js-yaml'
 import { CHANNEL, PROVIDER } from '../src/constants.js'
 import * as kimiPlugin from '../src/index.js'
@@ -32,6 +32,22 @@ const webServerRow = () => ({ id: 'webserver', name: 'cordis:webserver' })
 
 const ACTIVE = 2
 
+// DSH 0.2.3 authenticates at the WebServer boundary. Exercise Connection's
+// real authorization hook before passing the admitted peer to the RPC route.
+function withWebAuth(ctx, route) {
+  assert.equal(route.auth, 'required')
+  return { ...route, async handler(req, res) {
+    const request = { headers: req.headers, url: new URL(req.url ?? route.path, 'http://localhost') }
+    const admission = ctx.bail('webserver/authorize', request, route.auth)
+    if (admission.kind === 'deny') {
+      res.writeHead(admission.status)
+      res.end('unauthorized')
+      return
+    }
+    await route.handler(req, res, admission.peer)
+  } }
+}
+
 function officialRows(host) {
   const startup = STARTUP_SERVICE[host]
   return [
@@ -54,6 +70,8 @@ async function removeEntry(loader, id) {
 
 async function compose(patches, { host = '0.2.1', webServer = true, legacy = false, fullPlugin = false, authenticated = false } = {}) {
   const ctx = new Context()
+  const connectionModule = legacy ? legacyConnection : currentConnection
+  const { HostConnectionService, ConnectionAuthentication } = connectionModule
   await ctx.plugin(Loader)
   const loader = ctx.get('loader')
   // Every start is a new server with its own routes, so a route left on a
@@ -64,7 +82,7 @@ async function compose(patches, { host = '0.2.1', webServer = true, legacy = fal
     servers.push(routes)
     c.provide('webServer', { register(route) {
       assert.equal(routes.has(route.path), false)
-      routes.set(route.path, route)
+      routes.set(route.path, ConnectionAuthentication ? withWebAuth(c, route) : route)
       return () => routes.delete(route.path)
     } })
   } }
@@ -77,15 +95,25 @@ async function compose(patches, { host = '0.2.1', webServer = true, legacy = fal
     c.provide('settings', { register: () => ({ get: () => ({ searchProvider: 'default' }), watch: () => () => {} }) })
   } }
   let connectionStarts = 0
-  const connection = { inject: legacy ? legacyConnection.inject : connectionInject, apply(c, config) {
+  const connection = { inject: connectionModule.inject, apply(c, config) {
     connectionStarts += 1
     assert.deepEqual(config.trustedHosts, ['test.invalid'])
-    // Real Connection apply reads ctx.credentials before any route is registered.
+    if (ConnectionAuthentication) {
+      const auth = new ConnectionAuthentication(c)
+      c.inject(['connection.authentication'], owner => {
+        const service = new HostConnectionService(owner, [])
+        if (authenticated) {
+          const peer = service.createPeer({ principal: { kind: 'owner' } })
+          auth.register({ authenticate: () => peer })
+        }
+      })
+      return
+    }
+    // Earlier Connection versions read ctx.credentials before registering routes.
     void c.credentials
-    const Connection = legacy ? legacyConnection.HostConnectionService : HostConnectionService
     // No API peer cookie (0.2.1+), and a browser cookie only when the case
     // signs the browser in: otherwise every request is unauthenticated.
-    new Connection(c, [], { isAuthenticated: () => authenticated, authenticateApi: () => undefined })
+    new HostConnectionService(c, [], { isAuthenticated: () => authenticated, authenticateApi: () => undefined })
   } }
   // Opens a channel through the public API alone, as a plugin would without
   // passing its own web context to Connection.
@@ -98,7 +126,9 @@ async function compose(patches, { host = '0.2.1', webServer = true, legacy = fal
     : name === 'dsh-kimi-subscription' ? Promise.resolve(fullPlugin ? kimiPlugin : consumer) : originalImport(name)
   // Cordis loader 1.0.5 writes a failed entry's `disabled` flag back onto the row
   // object. Clone so one negative case cannot disable the shared bundle next.
-  const rows = applyEntryPatches(officialRows(host), structuredClone(patches), message => assert.fail(message))
+  const patched = applyEntryPatches(officialRows(host), structuredClone(patches), message => assert.fail(message))
+  // cordis-plugin-include 1.2 returns the patched rows with an ownership index.
+  const rows = Array.isArray(patched) ? patched : patched.data
   const withServer = () => [webServerRow(), ...rows]
   await loader.root.update(webServer ? withServer() : rows)
   await loader.await()
@@ -184,8 +214,18 @@ test('the 1.3.8 row patch only ever worked while the service was named webRuntim
 })
 
 for (const version of Object.keys(STARTUP_SERVICE)) {
-  test(`DSH ${version}: Connection's public rpc.handle cannot open a channel on the official row`, async () => {
-    await assert.rejects(mount(bundle, { host: version }), /cannot get property "webServer" without inject/u)
+  test(`DSH ${version} row: public rpc.handle follows the host's webServer lookup`, async () => {
+    // 0.2.3 uses owner.get('webServer'), which needs no inject declaration.
+    if (!currentConnection.ConnectionAuthentication) {
+      await assert.rejects(mount(bundle, { host: version }), /cannot get property "webServer" without inject/u)
+      return
+    }
+    const host = await mount(bundle, { host: version })
+    try {
+      await assertRejectsUnauthenticated(host.routes)
+    } finally {
+      await host.close()
+    }
   })
 
   test(`DSH ${version}: shipped bundle opens the account channel on the official row and disposes it`, async () => {

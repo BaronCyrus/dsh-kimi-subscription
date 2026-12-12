@@ -12,4 +12,6 @@ test('npm publish workflow is set up for trusted publishing provenance', async (
   assert.doesNotMatch(workflow, /registry-url/)
   assert.doesNotMatch(workflow, /NODE_AUTH_TOKEN\s*:/)
   assert.doesNotMatch(workflow, /--provenance/)
+  assert.match(workflow, /if \(!exchange\.ok\) process\.exitCode = 1/)
+  assert.doesNotMatch(workflow, /exchange\.(?:text|json|arrayBuffer)\(/)
 })

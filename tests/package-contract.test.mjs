@@ -57,6 +57,7 @@ test('bundle contributes one host row and one DSH client module', async () => {
   assert.deepEqual(incompatiblePeers(manifest, '0.2.1-rc.1'), [])
   assert.deepEqual(incompatiblePeers(manifest, '0.2.1-rc.5'), [])
   assert.deepEqual(incompatiblePeers(manifest, '0.2.2-rc.1'), [])
+  assert.deepEqual(incompatiblePeers(manifest, '0.2.3-alpha.2'), [])
   // The next line is still refused, so the range is a claim about the 0.2 line
   // rather than an unbounded "any future host" promise.
   assert.notDeepEqual(incompatiblePeers(manifest, '0.3.0-rc.1'), [])
@@ -138,8 +139,7 @@ test('client keeps usage reset time readable in light and dark themes', async ()
 // plugin both load. Each host baseline must pair them the same way: the
 // 0.2.0-rc.1 adapter on pi-ai 0.85.1 beside the plugin's 0.87.1 dropped every
 // system prompt and tool from Kimi requests, and no test failed. This runs
-// against whichever host the suite runs on: the root's DSH 0.2.2 packages, or
-// the DSH 0.2.1 ones under `pnpm run test:dsh-0.2.1`.
+// against whichever host the suite runs on.
 test('the host baseline loads one pi-ai for the host adapter and the plugin', async () => {
   const adapterManifest = realpathSync(fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-llm-pi-ai/package.json')))
   // The tests and the plugin's source resolve pi-ai the same way.
@@ -151,13 +151,11 @@ test('the host baseline loads one pi-ai for the host adapter and the plugin', as
   assert.equal(installed.version, JSON.parse(await text('compatibility.json')).piAi[line])
 })
 
-// `pnpm run test` runs the suite twice: on the root's DSH 0.2.2 packages, then
-// on tests/hosts/dsh-0.2.1 through its resolver hook. Each run must reach the
-// host packages it names, or both runs would quietly test the same host.
+// The extra runs under tests/hosts must reach the packages they name.
 test('the suite runs on the host packages it names', async () => {
   const host = process.env.DSH_KIMI_TEST_HOST
   const manifest = JSON.parse(await text(host === undefined ? 'package.json' : `tests/hosts/${host}/package.json`))
-  for (const name of ['@deepseek-ai/cordis', '@deepseek-ai/cordis-plugin-loader', '@deepseek-ai/dsh-llm-pi-ai', '@earendil-works/pi-ai']) {
+  for (const name of ['@deepseek-ai/cordis', '@deepseek-ai/cordis-plugin-loader', '@deepseek-ai/dsh-attachment-local', '@deepseek-ai/dsh-llm-pi-ai', '@earendil-works/pi-ai']) {
     const directory = packageDirectory(fileURLToPath(import.meta.resolve(name)))
     const { version } = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
     assert.equal(version, manifest.devDependencies[name], `${name} under ${host ?? 'the root baseline'}`)

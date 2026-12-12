@@ -16,7 +16,9 @@
  * Host/Origin check and authentication. No Connection or Cordis state is
  * modified. Every Connection release from 0.1.2-alpha.2 to 0.2.2-rc.1
  * implements `rpc.handle` this way; the 0.1.1 releases also read the authority
- * option, which later releases ignore.
+ * option, which later releases ignore. DSH 0.2.3-alpha.2 uses owner.get()
+ * and requires authentication at the WebServer boundary. Keeping the same
+ * owner still ties the route to the lifetime of this plugin's web context.
  *
  * @param webCtx - this plugin's context while the DSH web server runs.
  * @param channel - the channel path.

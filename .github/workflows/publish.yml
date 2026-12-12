@@ -64,7 +64,7 @@ jobs:
         run: |
           pnpm run build
           git diff --exit-code -- lib
-      - name: Show the OIDC identity npm will match
+      - name: Verify npm trusted publishing
         if: github.event_name == 'workflow_dispatch'
         run: |
           node <<'EOF'
@@ -81,15 +81,17 @@ jobs:
             process.exit(1)
           }
           const payload = JSON.parse(Buffer.from(body.value.split('.')[1], 'base64url').toString())
-          const claims = ['repository','repository_owner','workflow','workflow_ref','job_workflow_ref','ref','environment','repository_visibility','aud','iss']
+          const claims = ['repository', 'workflow_ref', 'environment']
           for (const key of claims) console.log(`${key}=${payload[key] ?? ''}`)
           const exchange = await fetch('https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/dsh-kimi-subscription', {
             method: 'POST',
             headers: { Authorization: `Bearer ${body.value}` },
           })
-          const text = await exchange.text()
+          // A successful exchange returns a short-lived publish token.
+          // Never print the response body, even on failure.
           console.log(`exchange_status=${exchange.status}`)
-          console.log(text.slice(0, 500).replace(/"token"\s*:\s*"[^"]+"/g, '"token":"[redacted]"'))
+          await exchange.body?.cancel()
+          if (!exchange.ok) process.exitCode = 1
           }
           main()
           EOF

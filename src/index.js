@@ -68,9 +68,16 @@ export function apply(ctx, config) {
     // This provider uses pi-ai's catalog without user-defined model overrides.
     modelErrors: new Map(),
     streamIdleTimeoutMs: 10 * 60 * 1000,
+    // We supply a resolved profile directly. DSH 0.2.3 divides the base64
+    // budget by a fixed count even when the history contains just one image.
     maxRequestImageBytes: MAX_REQUEST_IMAGE_BYTES,
+    maxRequestImages: 50,
+    imageOffloadCountQuantum: 10,
+    requestImageBudgetCount: 20,
     requestImagePixelBudget: REQUEST_IMAGE_PIXEL_BUDGET,
+    // Earlier adapters read the config name. 0.2.3 reads the resolved name.
     requestImageMaxBytes: REQUEST_IMAGE_MAX_BYTES,
+    maxImageBytes: REQUEST_IMAGE_MAX_BYTES,
     cacheRetention: 'short',
     // A 401 from an expired-in-flight OAuth token is recoverable: the stream
     // guard marks the token rejected, the retry re-resolves auth, and pi-ai

@@ -1,9 +1,9 @@
 // The Kimi Code protocol of the installed pi-ai, for tests that read requests.
 //
 // pi-ai 1.1.0 (DSH 0.2.1) speaks Anthropic Messages under /coding; pi-ai 1.3.0
-// (DSH 0.2.2) speaks OpenAI Chat Completions under /coding/v1. The plugin uses
+// (DSH 0.2.2 and 0.2.3) speaks OpenAI Chat Completions under /coding/v1. The plugin uses
 // whichever the host ships, so a test reads requests through these helpers and
-// runs unchanged against either host.
+// runs unchanged across hosts.
 import { kimiCodingProvider } from '@earendil-works/pi-ai/providers/kimi-coding'
 
 const catalog = kimiCodingProvider()
