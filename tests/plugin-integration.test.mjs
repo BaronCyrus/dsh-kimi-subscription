@@ -236,19 +236,21 @@ test('a Kimi request through the host adapter carries the system prompt and tool
   assert.deepEqual(toolsOf(body), [[tool.name, tool.description, tool.parameters]])
 })
 
-// Kimi rejects a K3.1 request that turns thinking off, so the picker must not
-// offer Off; with no effort chosen, Kimi applies the model default (high).
-test('the host adapter offers K3.1 Pro with low, high, and max effort only', async () => {
+// Kimi rejects requests that turn thinking off on these models. With no
+// effort chosen, Kimi applies the model default (high).
+test('the host adapter offers K3.2 Flash and K3.1 Pro with low, high, and max effort only', async () => {
   const host = fakeContext()
   await host.ctx.credentials.set(undefined, TEST_API_KEY)
   apply(host.ctx)
   const adapter = host.registered[0].adapter
   const models = await adapter.listModels(PROVIDER)
-  assert.deepEqual(models.slice(0, 2).map(model => [model.id, model.name]), [
+  const expected = [
+    ['k3.2-flash', 'Kimi K3.2 Flash'],
     ['k3.1-pro', 'Kimi K3.1 Pro'],
     ['k3.1-pro-highspeed', 'Kimi K3.1 Pro Highspeed'],
-  ])
-  for (const id of ['k3.1-pro', 'k3.1-pro-highspeed']) {
+  ]
+  assert.deepEqual(models.slice(0, expected.length).map(model => [model.id, model.name]), expected)
+  for (const [id] of expected) {
     const resolved = await adapter.resolveModel(PROVIDER, id)
     assert.equal(resolved.context.contextWindow, 1048576)
     assert.deepEqual(resolved.reasoning.efforts.map(effort => effort.id), ['low', 'high', 'max'])
@@ -271,6 +273,7 @@ test('DSH validates the metadata of every Kimi subscription model', async t => {
   const resolved = []
   for (const { id } of await llm.listModels(PROVIDER)) resolved.push(await llm.resolveModelInfo(PROVIDER, id))
   assert.deepEqual(resolved.map(model => [model.id, model.reasoning?.efforts.map(effort => effort.id)]), [
+    ['k3.2-flash', ['low', 'high', 'max']],
     ['k3.1-pro', ['low', 'high', 'max']],
     ['k3.1-pro-highspeed', ['low', 'high', 'max']],
     ['k3', ['low', 'high', 'max']],
@@ -411,6 +414,25 @@ async function imageHost(t) {
   t.after(recorder.restore)
   return { adapter: host.registered[0].adapter, attachments, attachment, requests: recorder.requests }
 }
+
+test('K3.2 Flash accepts an image and rejects Off before sending a request', async t => {
+  const { adapter, attachment, requests } = await imageHost(t)
+  const call = {
+    provider: PROVIDER,
+    model: 'k3.2-flash',
+    messages: [{ role: 'user', content: [{ type: 'image', attachment }] }],
+  }
+  await assert.rejects(drain(adapter.stream({ ...call, reasoningEffort: 'off' })), { code: 'UNSUPPORTED_REASONING_EFFORT' })
+  assert.equal(requests.length, 0)
+  await drain(adapter.stream(call))
+  assert.equal(requests.length, 1)
+  const { url, init } = requests[0]
+  assert.ok(url.startsWith(kimiModelUrl()))
+  const body = JSON.parse(init.body)
+  assert.equal(body.model, 'k3.2-flash')
+  assert.deepEqual(sentThinking(body), [])
+  assert.match(init.body, /image\/(png|jpeg|webp)/u)
+})
 
 // #8: a tool's image is projected again on every turn that retains it.
 test('a read_image result reaches Kimi again on the next text turn', async t => {

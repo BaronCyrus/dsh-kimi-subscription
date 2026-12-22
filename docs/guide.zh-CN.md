@@ -15,10 +15,10 @@
 需要可重复安装时，在同一个输入框中把版本一起写上（版本号换成你要的）：
 
 ```text
-dsh-kimi-subscription@1.5.2
+dsh-kimi-subscription@1.6.0
 ```
 
-从 [GitHub Releases](https://github.com/BaronCyrus/dsh-kimi-subscription/releases/latest) 下载 `dsh-kimi-subscription-1.5.2.tgz` 后，也可以改用该文件的绝对路径安装，适合离线或审计场景。
+从 [GitHub Releases](https://github.com/BaronCyrus/dsh-kimi-subscription/releases/latest) 下载 `dsh-kimi-subscription-1.6.0.tgz` 后，也可以改用该文件的绝对路径安装，适合离线或审计场景。
 
 **其它 profile（例如自建 profile）：** `dsh plugin --profile <name> add dsh-kimi-subscription@latest` 仍可用于非桌面 profile。**不要**对 `desktop` 使用它：CLI 会直接拒绝（`profile "desktop" is managed exclusively by the Electron application`），请改用上面的插件页。
 
@@ -38,7 +38,11 @@ API Key 和 OAuth 凭据由 DSH Host 的凭据服务管理。OAuth 支持自动�
 
 ## 模型与订阅权限
 
-模型目录来自插件适配的 pi-ai Kimi Code provider。仓库记录的 `1.1.0` 目录包含 `k3`、`k3-256k`、`kimi-for-coding` 和 `kimi-for-coding-highspeed`；实际目录会随安装依赖变化。
+模型目录来自 DSH 使用的 pi-ai Kimi Code provider。仓库测试的 pi-ai `1.1.0` 和 `1.3.0` 均包含 `k3`、`k3-256k`、`kimi-for-coding` 和 `kimi-for-coding-highspeed`。
+
+插件按 [Kimi Code 模型文档](https://www.kimi.com/code/docs/kimi-code/models.html) 在 `k3` 前依次补齐 **Kimi K3.2 Flash**（`k3.2-flash`）、**Kimi K3.1 Pro**（`k3.1-pro`）和 **Kimi K3.1 Pro Highspeed**（`k3.1-pro-highspeed`）。这三个模型的上下文上限为 `1048576`，思考档位可选 `low`、`high`、`max`。不选时由 Kimi 默认使用 `high`，不支持关闭思考。建议切换模型时新建会话。
+
+插件补齐的条目沿用 `k3` 的请求协议、端点和输出上限。当前 DSH 适配器可向 K3.2 Flash 发送文本和图片，暂不支持视频输入。
 
 本仓库按 [Kimi Code 模型文档](https://www.kimi.com/code/docs/kimi-code/models.html) 对目录里两个模型的元数据作了本地修正：
 
@@ -46,8 +50,6 @@ API Key 和 OAuth 凭据由 DSH Host 的凭据服务管理。OAuth 支持自动�
 - `kimi-for-coding-highspeed`：名称为 **Kimi K2.7 Code Highspeed**。这个模型始终开启思考，也不能调整思考程度，所以模型选择器里没有它的「推理等级」，请求也不带思考字段。Kimi 会把关闭思考的请求交给 K2.8 Preview 无思考版处理。
 
 这些是插件的模型元数据，不是服务端容量或账号权限的保证，实现见 [pi-ai-runtime.js](../src/pi-ai-runtime.js)。
-
-Kimi Code 新上线的 **Kimi K3.1 Pro**（`k3.1-pro`）和 **Kimi K3.1 Pro Highspeed**（`k3.1-pro-highspeed`）还不在 pi-ai 目录里，插件按 [Kimi Code 模型文档](https://www.kimi.com/code/docs/kimi-code/models.html) 补上，排在 `k3` 前面。上下文声明为 `1048576`，思考档位为 `low` / `high` / `max`；不选档位时由 Kimi 使用默认的 `high`。这两个模型只支持思考模式，关闭思考的请求会被 Kimi 拒绝，所以档位里没有「关闭」。协议、端点和输出上限沿用目录里的 `k3`。Kimi 建议从其他模型改用 K3.1 Pro 时新开会话。
 
 Kimi 开放平台的 [定价页](https://platform.kimi.com/docs/pricing/chat) 用的是另一套模型 ID（如 `kimi-k3.1-pro`、`kimi-k2.7-code-highspeed`），价格按 token 计，只适用于按量计费的 Open Platform。Kimi Code 按套餐额度计量，Kimi Code 模型文档表格以外的 ID 会被兜底到 K2.8 Preview 无思考版，所以插件只使用 Kimi Code 模型文档里的 ID。
 
@@ -97,7 +99,7 @@ DSH 同一运行环境中只有一个生效的全局搜索提供方槽位；选�
 
 ## 更新与清理
 
-> **从 1.3.9 或更早版本升级：** 请在插件页填写 `dsh-kimi-subscription@1.5.2` 安装，不要点旧版设置页里的「更新插件」。旧按钮安装时会绕过 pnpm 的发布冷却期：装到的版本如果发布还不满 24 小时，这个 profile 在它满 24 小时之前就装不了其他插件。装好并重启后，按钮就换成了修好的版本，以后直接点即可。
+> **从 1.3.9 或更早版本升级：** 请在插件页填写 `dsh-kimi-subscription@1.6.0` 安装，不要点旧版设置页里的「更新插件」。旧按钮安装时会绕过 pnpm 的发布冷却期：装到的版本如果发布还不满 24 小时，这个 profile 在它满 24 小时之前就装不了其他插件。装好并重启后，按钮就换成了修好的版本，以后直接点即可。
 
 **更新。** 首选桌面应用 **设置 → Kimi 订阅 → 更新插件**：它会在 `desktop` profile 目录中用 DSH 自带的 pnpm 安装精确版本，并读回 `package.json` 确认版本真的落地，因此不会把「命令退出码为 0」当成更新成功。安装遵守 pnpm 的发布冷却策略，不会绕过它：默认情况下 pnpm 会直接装上新版本，并把它记进 profile 的 `minimumReleaseAgeExclude`；如果给 pnpm 配了更严格的策略，按钮会提示什么时候可以更新。本地 `link:` 开发安装不适用该按钮，应在对应 checkout 拉取代码、测试并重新构建。
 
@@ -105,7 +107,7 @@ DSH 同一运行环境中只有一个生效的全局搜索提供方槽位；选�
 
 ```sh
 cd "$HOME/.dsh/profiles/desktop"    # Windows: cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add --save-exact dsh-kimi-subscription@1.5.2
+pnpm add --save-exact dsh-kimi-subscription@1.6.0
 ```
 
 不要加 `--config.minimumReleaseAge=0`。安装精确版本时 pnpm 会自己记下例外；加了这个参数，lockfile 里会留下一条 pnpm 之后不认的记录，在该版本发布满 24 小时之前，这个 profile 里再装任何插件都会失败。

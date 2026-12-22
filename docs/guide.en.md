@@ -15,10 +15,10 @@ The repository declares a DSH peer range of `>=0.1.1-rc.2 <0.3.0-0`. Recorded ve
 For a reproducible install, add the version in that same field (substitute the version you want):
 
 ```text
-dsh-kimi-subscription@1.5.2
+dsh-kimi-subscription@1.6.0
 ```
 
-A `dsh-kimi-subscription-1.5.2.tgz` downloaded from [GitHub Releases](https://github.com/BaronCyrus/dsh-kimi-subscription/releases/latest) can be installed from its absolute path instead, which suits offline or audited setups.
+A `dsh-kimi-subscription-1.6.0.tgz` downloaded from [GitHub Releases](https://github.com/BaronCyrus/dsh-kimi-subscription/releases/latest) can be installed from its absolute path instead, which suits offline or audited setups.
 
 **Other profiles (for example a scratch profile):** `dsh plugin --profile <name> add dsh-kimi-subscription@latest` still works for non-desktop profiles. Do **not** use it for `desktop`: the CLI refuses it outright (`profile "desktop" is managed exclusively by the Electron application`). Use the Plugins page above instead.
 
@@ -40,7 +40,11 @@ DSH Host's credential service manages API keys and OAuth credentials. OAuth supp
 
 ## Models and subscription access
 
-The catalog comes from the pi-ai Kimi Code provider used by the plugin. The repository's recorded `1.1.0` catalog includes `k3`, `k3-256k`, `kimi-for-coding`, and `kimi-for-coding-highspeed`; the effective catalog depends on installed dependencies.
+The catalog comes from DSH's pi-ai Kimi Code provider. Both tested versions, `1.1.0` and `1.3.0`, include `k3`, `k3-256k`, `kimi-for-coding`, and `kimi-for-coding-highspeed`.
+
+Following the [Kimi Code model documentation](https://www.kimi.com/code/docs/en/kimi-code/models.html), the plugin fills in missing entries for **Kimi K3.2 Flash** (`k3.2-flash`), **Kimi K3.1 Pro** (`k3.1-pro`), and **Kimi K3.1 Pro Highspeed** (`k3.1-pro-highspeed`) ahead of `k3`. All three support up to `1048576` tokens of context and require thinking. Choose `low`, `high`, or `max`, or leave the effort unset for Kimi's default of `high`. Kimi recommends starting a new session when switching models.
+
+The added entries inherit the protocol, endpoint, and output limit from `k3`. The current DSH adapter can send text and images to K3.2 Flash. Video input is unavailable in this adapter.
 
 The repository corrects two catalog models locally, following the [Kimi Code model documentation](https://www.kimi.com/code/docs/kimi-code/models.html):
 
@@ -48,8 +52,6 @@ The repository corrects two catalog models locally, following the [Kimi Code mod
 - `kimi-for-coding-highspeed`: the name **Kimi K2.7 Code Highspeed**. This model always thinks and takes no thinking effort, so the model picker shows no Effort row for it and the request carries no thinking field. Kimi serves a request that turns thinking off with K2.8 Preview without thinking.
 
 These are plugin metadata, not a guarantee of backend capacity or account access. See [pi-ai-runtime.js](../src/pi-ai-runtime.js).
-
-Kimi Code's new **Kimi K3.1 Pro** (`k3.1-pro`) and **Kimi K3.1 Pro Highspeed** (`k3.1-pro-highspeed`) are not in the pi-ai catalog yet, so the plugin adds them from the [Kimi Code model documentation](https://www.kimi.com/code/docs/kimi-code/models.html), listed ahead of `k3`. They declare a context window of `1048576` and `low` / `high` / `max` thinking levels; with no level chosen, Kimi applies its default, `high`. Both models only support thinking mode and Kimi rejects a request that turns it off, so there is no Off level. The protocol, endpoint, and output limit come from the catalog's `k3`. Kimi recommends starting a new session rather than switching an existing one to K3.1 Pro.
 
 The Kimi Open Platform [pricing page](https://platform.kimi.com/docs/pricing/chat) uses other model IDs, such as `kimi-k3.1-pro` and `kimi-k2.7-code-highspeed`, with per-token prices that apply only to the pay-as-you-go Open Platform. Kimi Code meters by plan quota and serves an ID outside its model table with K2.8 Preview without thinking, so the plugin uses only the IDs in the Kimi Code model documentation.
 
@@ -99,7 +101,7 @@ The intended composed route sends Kimi models to Kimi search, Codex models to th
 
 ## Updates and cleanup
 
-> **Upgrading from 1.3.9 or earlier:** install `dsh-kimi-subscription@1.5.2` on the Plugins page instead of clicking **Update plugin** in the old settings card. The old button bypasses pnpm's release-age policy: if the version it installs is less than 24 hours old, the profile refuses every other plugin install until that version is 24 hours old. After the install and a restart, the button is the fixed one, and later updates can use it.
+> **Upgrading from 1.3.9 or earlier:** install `dsh-kimi-subscription@1.6.0` on the Plugins page instead of clicking **Update plugin** in the old settings card. The old button bypasses pnpm's release-age policy: if the version it installs is less than 24 hours old, the profile refuses every other plugin install until that version is 24 hours old. After the install and a restart, the button is the fixed one, and later updates can use it.
 
 **Update.** Prefer **Settings → Kimi subscription → Update plugin** in the desktop app: it installs the exact version into the `desktop` profile with DSH's bundled pnpm and reads the version back from `package.json`, so a command that installed nothing never reads as success. The install keeps pnpm's release-age policy instead of overriding it: by default pnpm installs the version at once and records it in the profile's `minimumReleaseAgeExclude`; under a stricter pnpm policy the button says when the update can run. Local `link:` development installs cannot use that button; pull, test, and rebuild the checkout instead.
 
@@ -107,7 +109,7 @@ The desktop app owns its `desktop` profile exclusively, and `dsh plugin --profil
 
 ```sh
 cd "$HOME/.dsh/profiles/desktop"    # Windows: cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add --save-exact dsh-kimi-subscription@1.5.2
+pnpm add --save-exact dsh-kimi-subscription@1.6.0
 ```
 
 Do not add `--config.minimumReleaseAge=0`. With an exact version pnpm records the exception itself; the override leaves a lockfile entry that makes every later plugin install in the profile fail until the version is 24 hours old.

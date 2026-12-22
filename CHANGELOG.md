@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0 — 2026-12-22
+
+- Add **Kimi K3.2 Flash** (`k3.2-flash`) at the top of the **Kimi subscription** group. The [Kimi Code model guide](https://www.kimi.com/code/docs/en/kimi-code/models.html) lists up to 1,048,576 tokens of context and three reasoning levels (`low`, `high`, `max`). Thinking stays on and defaults to `high`. The DSH adapter supports text and image input.
+- Keep all six existing models. If pi-ai already lists K3.2 Flash or a K3.1 Pro model, the plugin uses that entry without duplicating it.
+- Offline tests on DSH 0.2.1-rc.5, 0.2.2-rc.1 and 0.2.3-alpha.2 cover model selection, request IDs, reasoning levels and image input. No live model call or desktop GUI test.
+
 ## 1.5.2 — 2026-12-12
 
 - Fix [#8](https://github.com/BaronCyrus/dsh-kimi-subscription/issues/8) on DSH 0.2.3-alpha.2. After a tool returned an image, each later request that retained it failed with `Image request maxImageBytes must be a positive integer.` Update the plugin, fully restart DSH and retry in the same conversation.
