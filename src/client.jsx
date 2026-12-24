@@ -77,11 +77,14 @@ const zh = {
   used: '已使用',
   resetAt: '重置时间',
   weeklyQuota: '每周额度',
+  monthlyQuota: '每月额度',
+  codeBreakdown: 'Code 已用 {code}% · 其他 Kimi 已用 {kimi}%',
   windowQuota: '{duration} {unit}额度',
   minute: '分钟',
   hour: '小时',
   day: '天',
   week: '周',
+  month: '个月',
   boosterBalance: '加量包余额',
   monthlySpend: '本月已用',
   quickUsageStatus: 'Kimi 订阅余量：{value}',
@@ -168,11 +171,14 @@ const en = {
   used: 'Used',
   resetAt: 'Resets',
   weeklyQuota: 'Weekly quota',
+  monthlyQuota: 'Monthly quota',
+  codeBreakdown: 'Code {code}% used · Other Kimi {kimi}% used',
   windowQuota: '{duration} {unit} quota',
   minute: 'minute',
   hour: 'hour',
   day: 'day',
   week: 'week',
+  month: 'month',
   boosterBalance: 'Booster balance',
   monthlySpend: 'Used this month',
   quickUsageStatus: 'Kimi subscription usage: {value}',
@@ -256,6 +262,7 @@ function formatMoney(cents, currency) {
 
 function quotaLabel(row, index, t) {
   if (row.name) return row.name
+  if (row.window?.unit === 'month' && row.window.duration === 1) return t('monthlyQuota')
   if (row.window === undefined) return index === 0 ? t('weeklyQuota') : t('usageTitle')
   return t('windowQuota')
     .replace('{duration}', String(row.window.duration))
@@ -302,11 +309,12 @@ function UsageCard({ call, t }) {
       {rows.map((row, index) => <div className="kimiUsageItem" key={`${row.name ?? ''}:${row.window?.duration ?? ''}:${row.window?.unit ?? ''}:${index}`}>
         <div className="kimiUsageMeta">
           <span className="kimiUsageLabel">{quotaLabel(row, index, t)}</span>
-          <span className="kimiUsageNumbers">{t('remaining')} {Math.round(row.remainingPercent)}% · {t('used')} {formatNumber(row.used)} / {formatNumber(row.limit)}</span>
+          <span className="kimiUsageNumbers">{t('remaining')} {Math.round(row.remainingPercent)}% · {t('used')} {row.usedPercent !== undefined ? `${formatNumber(row.usedPercent)}%` : `${formatNumber(row.used)} / ${formatNumber(row.limit)}`}</span>
         </div>
         <div className="kimiUsageTrack" role="progressbar" aria-label={quotaLabel(row, index, t)} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(row.remainingPercent)}>
           <div className="kimiUsageFill" style={{ width: `${row.remainingPercent}%` }} />
         </div>
+        {row.codeUsedPercent !== undefined && row.kimiUsedPercent !== undefined ? <div className="kimiUsageReset">{t('codeBreakdown').replace('{code}', String(row.codeUsedPercent)).replace('{kimi}', String(row.kimiUsedPercent))}</div> : null}
         {row.resetAt ? <div className="kimiUsageReset">{t('resetAt')}：{formatReset(row.resetAt)}</div> : null}
       </div>)}
     </div> : null}
@@ -450,6 +458,7 @@ function KimiComposerUsage({ rpc, t, directory }) {
   const resetDetails = [
     quota.fiveHour?.resetAt ? `5h ${t('resetAt')} ${formatReset(quota.fiveHour.resetAt)}` : undefined,
     quota.sevenDay?.resetAt ? `7d ${t('resetAt')} ${formatReset(quota.sevenDay.resetAt)}` : undefined,
+    quota.monthly?.resetAt ? `${t('monthlyQuota')} ${t('resetAt')} ${formatReset(quota.monthly.resetAt)}` : undefined,
   ].filter(Boolean)
   const title = resetDetails.length === 0 ? label : `${label}\n${resetDetails.join('\n')}`
   return <span className="kimiComposerUsage" role="status" aria-label={label} title={title}>{display}</span>

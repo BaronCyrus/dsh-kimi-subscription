@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Read ratio-based quota windows from `/coding/v1/usages` `usages` (`limit_5h`, `limit_7d`, `limit_month_total`, `limit_month_code`) so plans whose `limits` only return the 5-hour window also show monthly quota in Settings and `mo` beside the composer. Existing `usage`/`limits` rows are never duplicated; monthly rows show remaining %, used %, the Code / other Kimi used split, and reset time.
+
 ## 1.6.0 — 2026-12-22
 
 - Add **Kimi K3.2 Flash** (`k3.2-flash`) at the top of the **Kimi subscription** group. The [Kimi Code model guide](https://www.kimi.com/code/docs/en/kimi-code/models.html) lists up to 1,048,576 tokens of context and three reasoning levels (`low`, `high`, `max`). Thinking stays on and defaults to `high`. The DSH adapter supports text and image input.

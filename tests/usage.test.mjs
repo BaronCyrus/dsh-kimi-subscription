@@ -254,3 +254,102 @@ test('the default fetch is resolved per call across a sibling scoped-wrapper tea
     globalThis.fetch = original
   }
 })
+
+// Observed shape on plans whose `limits` carries only the 5-hour window while
+// monthly totals live in the ratio-based `usages` map.
+const ratioPayload = {
+  limits: [
+    {
+      window: { duration: 300, timeUnit: 'TIME_UNIT_MINUTE' },
+      detail: { limit: '100', used: '1', remaining: '99', resetTime: '2026-12-24T18:45:45Z' },
+    },
+  ],
+  usages: {
+    limit_5h: { used_ratio: 0.0121, reset_time: '2026-12-24T18:45:44Z' },
+    limit_month_total: { used_ratio: 0.0287, reset_time: '2027-01-25T00:00:00Z' },
+    limit_month_code: { used_ratio: 0.0211, reset_time: '2027-01-25T00:00:00Z' },
+  },
+}
+
+test('usages monthly quotas are appended beside existing windows without duplicating 5h', () => {
+  const parsed = parseKimiUsage(ratioPayload)
+  assert.equal(parsed.summary, null)
+  assert.equal(parsed.limits.length, 2)
+  assert.deepEqual(parsed.limits[0], {
+    window: { duration: 5, unit: 'hour' },
+    used: 1,
+    limit: 100,
+    remaining: 99,
+    remainingPercent: 99,
+    resetAt: '2026-12-24T18:45:45Z',
+  })
+  assert.deepEqual(parsed.limits[1], {
+    window: { duration: 1, unit: 'month' },
+    used: 2.87,
+    limit: 100,
+    remaining: 97.13,
+    remainingPercent: 97.13,
+    usedPercent: 2.87,
+    codeUsedPercent: 2.11,
+    kimiUsedPercent: 0.76,
+    resetAt: '2027-01-25T00:00:00Z',
+  })
+})
+
+test('usages supplies 5h, 7d, and monthly rows when legacy windows are absent, and fills gaps only', () => {
+  const fromUsagesOnly = parseKimiUsage({
+    usages: {
+      limit_5h: { used_ratio: 0.5, reset_time: '2026-12-24T20:00:00Z' },
+      limit_7d: { used_ratio: 0.25 },
+      limit_month_total: { used_ratio: 0.1 },
+    },
+  })
+  assert.deepEqual(fromUsagesOnly.limits.map(row => row.window), [
+    { duration: 5, unit: 'hour' },
+    { duration: 7, unit: 'day' },
+    { duration: 1, unit: 'month' },
+  ])
+  assert.equal(fromUsagesOnly.limits[2].codeUsedPercent, undefined)
+
+  const mixed = parseKimiUsage({
+    usage: { limit: 1000, used: 200 },
+    limits: [{ window: { duration: 5, timeUnit: 'TIME_UNIT_HOUR' }, detail: { limit: 100, used: 10 } }],
+    usages: {
+      limit_5h: { used_ratio: 0.5 },
+      limit_7d: { used_ratio: 0.4 },
+      limit_month_total: { used_ratio: 0.25 },
+    },
+  })
+  // summary (1 week) covers 7d, limits already has 5h, only month is added.
+  assert.equal(mixed.summary.remainingPercent, 80)
+  assert.equal(mixed.limits.length, 2)
+  assert.deepEqual(mixed.limits.map(row => row.window), [
+    { duration: 5, unit: 'hour' },
+    { duration: 1, unit: 'month' },
+  ])
+
+  const fromWindowedMonth = parseKimiUsage({
+    limits: [{ window: { duration: 1, timeUnit: 'TIME_UNIT_MONTH' }, detail: { limit: 100, used: 30 } }],
+    usages: { limit_month_total: { used_ratio: 0.7 } },
+  })
+  assert.equal(fromWindowedMonth.limits.length, 1)
+  assert.equal(fromWindowedMonth.limits[0].remainingPercent, 70)
+})
+
+test('malformed ratio entries in usages are ignored and never leak through', () => {
+  const parsed = parseKimiUsage({
+    usage: { limit: 100, used: 50 },
+    usages: {
+      limit_5h: { used_ratio: 'not-a-number' },
+      limit_month_total: { used_ratio: Number.NaN },
+      limit_7d: null,
+    },
+  })
+  assert.deepEqual(parsed.limits, [])
+  assert.equal(parsed.summary.remainingPercent, 50)
+  const clamped = parseKimiUsage({
+    usages: { limit_month_total: { used_ratio: 1.4, reset_time: '' } },
+  })
+  assert.equal(clamped.limits[0].remainingPercent, 0)
+  assert.equal(clamped.limits[0].resetAt, undefined)
+})

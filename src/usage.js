@@ -34,6 +34,7 @@ function normalizeUnit(value) {
     case 'TIME_UNIT_HOUR': return 'hour'
     case 'TIME_UNIT_DAY': return 'day'
     case 'TIME_UNIT_WEEK': return 'week'
+    case 'TIME_UNIT_MONTH': return 'month'
     default: return undefined
   }
 }
@@ -107,6 +108,42 @@ function boosterWallet(value) {
 }
 
 /** Normalize the official /usages payload into small client-owned JSON. */
+function ratioValue(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  return Math.max(0, Math.min(1, value))
+}
+
+/**
+ * Ratio-only quota windows in `usages` report `used_ratio` (0..1) and
+ * `reset_time` instead of integer `used`/`limit`. Express them on a 0–100
+ * percentage scale and keep the exact percentage for display.
+ */
+function ratioUsageRow(value, extra = {}) {
+  if (!record(value)) return null
+  const ratio = ratioValue(value.used_ratio)
+  if (ratio === undefined) return null
+  const usedPercent = Math.round(ratio * 10_000) / 100
+  return {
+    ...(extra.window ? { window: extra.window } : {}),
+    used: usedPercent,
+    limit: 100,
+    remaining: Math.max(0, Math.round((100 - usedPercent) * 100) / 100),
+    remainingPercent: Math.max(0, Math.min(100, Math.round((1 - ratio) * 10_000) / 100)),
+    usedPercent,
+    ...(typeof value.reset_time === 'string' && value.reset_time.length > 0 ? { resetAt: value.reset_time } : {}),
+  }
+}
+
+function windowKey(window) {
+  if (!window) return ''
+  if (window.unit === 'minute') return `${window.duration}min`
+  if (window.unit === 'hour') return `${window.duration}h`
+  if (window.unit === 'day') return `${window.duration}d`
+  if (window.unit === 'week') return `${window.duration * 7}d`
+  if (window.unit === 'month') return `month:${window.duration}`
+  return `${window.duration}${window.unit}`
+}
+
 export function parseKimiUsage(payload) {
   if (!record(payload)) return { summary: null, limits: [], extraUsage: null }
   let summary = usageRow(payload.usage)
@@ -122,6 +159,29 @@ export function parseKimiUsage(payload) {
         window: windowFrom(item.window),
       })
       if (row !== null) limits.push(row)
+    }
+  }
+  // Newer plans report ratio-based quotas under `usages`: `limit_5h` and
+  // `limit_7d` mirror the legacy windows when those are absent, and
+  // `limit_month_total` / `limit_month_code` carry the monthly limit and its
+  // Code share (the remainder is other Kimi usage). Never duplicate a window
+  // already returned in `usage` or `limits`.
+  if (record(payload.usages)) {
+    const seenWindows = new Set([summary, ...limits].map(row => windowKey(row?.window)).filter(Boolean))
+    const fiveHour = ratioUsageRow(payload.usages.limit_5h, { window: { duration: 5, unit: 'hour' } })
+    if (fiveHour !== null && !seenWindows.has('5h')) limits.unshift(fiveHour)
+    const sevenDay = ratioUsageRow(payload.usages.limit_7d, { window: { duration: 7, unit: 'day' } })
+    if (sevenDay !== null && !seenWindows.has('7d')) limits.push(sevenDay)
+    if (!seenWindows.has('month:1')) {
+      const monthTotal = ratioUsageRow(payload.usages.limit_month_total, { window: { duration: 1, unit: 'month' } })
+      if (monthTotal !== null) {
+        const monthCode = ratioUsageRow(payload.usages.limit_month_code)
+        if (monthCode !== null) {
+          monthTotal.codeUsedPercent = monthCode.usedPercent
+          monthTotal.kimiUsedPercent = Math.max(0, Math.round((monthTotal.usedPercent - monthCode.usedPercent) * 100) / 100)
+        }
+        limits.push(monthTotal)
+      }
     }
   }
   return {

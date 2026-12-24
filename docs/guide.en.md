@@ -61,7 +61,7 @@ When the backend explicitly reports that a model is outside the account's access
 
 ## Quota
 
-Settings reads Kimi Code `/coding/v1/usages` on the connected site and presents the remaining percentages, used amounts, reset times, and booster information actually returned. The compact composer display shows short and weekly windows and refreshes every 60 seconds in the current implementation.
+Settings reads Kimi Code `/coding/v1/usages` on the connected site and presents the remaining percentages, used amounts, reset times, and booster information actually returned. The compact composer display shows short, weekly, and monthly windows reported by the server (`5h`, `7d`, `mo`) and refreshes every 60 seconds in the current implementation. Monthly quota comes from `usages.limit_month_total`, with `limit_month_code` reported as the Code share of total monthly usage.
 
 `5h 82%　7d 64%` is only a formatting example. It is not your balance or a promise that every account has those windows. If no usable reading is available, refresh usage in Settings and inspect the error; missing data does not mean zero quota. See [usage.js](../src/usage.js) and [client.jsx](../src/client.jsx).
 
