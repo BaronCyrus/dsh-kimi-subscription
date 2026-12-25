@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.6.1 — 2026-12-25
 
-- Show monthly quota in Settings and as `mo` beside the composer when Kimi Code reports it. Read five-hour, weekly, and monthly ratios from `usages` alongside the existing counts.
+- Show monthly quota in Settings and as `mo` beside the composer when Kimi Code reports it ([#9](https://github.com/BaronCyrus/dsh-kimi-subscription/pull/9)). Read five-hour, weekly, and monthly ratios from `usages` alongside the existing counts.
 - Merge equivalent windows, preserve counts and fill missing reset times. Show the Code and other Kimi shares of monthly usage when the reported amounts and reset times agree.
+- Offline tests on DSH 0.2.1-rc.5, 0.2.2-rc.1 and 0.2.3-alpha.2 cover mixed quota formats, rounding and conflicting data. No live model call or desktop GUI test.
 
 ## 1.6.0 — 2026-12-22
 
