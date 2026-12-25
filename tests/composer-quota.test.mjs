@@ -33,12 +33,14 @@ test('composer quota includes monthly window alongside 5h and 7d', () => {
     summary: null,
     limits: [
       { window: { duration: 5, unit: 'hour' }, remainingPercent: 99, resetAt: '2026-12-24T18:45:45Z' },
+      { window: { duration: 168, unit: 'hour' }, remainingPercent: 75 },
       { window: { duration: 1, unit: 'month' }, remainingPercent: 97.13, resetAt: '2027-01-25T00:00:00Z' },
     ],
   }
   const quota = selectKimiComposerQuota(parsed)
   assert.equal(quota.monthly.remainingPercent, 97.13)
-  assert.equal(formatKimiComposerQuota(quota), '5h 99%　mo 97%')
+  assert.equal(formatKimiComposerQuota(quota), '5h 99%　7d 75%　mo 97%')
+  assert.equal(formatKimiComposerQuota({ fiveHour: quota.fiveHour, monthly: quota.monthly }), '5h 99%　mo 97%')
   assert.equal(formatKimiComposerQuota(selectKimiComposerQuota({
     limits: [{ window: { duration: 1, unit: 'month' }, remainingPercent: 50 }],
   })), 'mo 50%')

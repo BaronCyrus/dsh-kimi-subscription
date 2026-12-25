@@ -1,4 +1,5 @@
 import { DEFAULT_KIMI_REGION, kimiRegionSite, kimiRegionSiteOfAuth } from './kimi-region.js'
+import { quotaWindowKey } from './quota-window.js'
 import { ambientFetch, waitForSharedRequest } from './shared-request.js'
 
 /** The mainland-China endpoint; a credential's region picks the one it reads. */
@@ -107,43 +108,61 @@ function boosterWallet(value) {
   }
 }
 
-/** Normalize the official /usages payload into small client-owned JSON. */
-function ratioValue(value) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
-  return Math.max(0, Math.min(1, value))
-}
-
-/**
- * Ratio-only quota windows in `usages` report `used_ratio` (0..1) and
- * `reset_time` instead of integer `used`/`limit`. Express them on a 0–100
- * percentage scale and keep the exact percentage for display.
- */
-function ratioUsageRow(value, extra = {}) {
-  if (!record(value)) return null
-  const ratio = ratioValue(value.used_ratio)
-  if (ratio === undefined) return null
-  const usedPercent = Math.round(ratio * 10_000) / 100
+/** Round once in basis points so used and remaining always add up to 100%. */
+function ratioUsageRow(value, window) {
+  if (!record(value) || !Number.isFinite(value.used_ratio)) return null
+  const usedPoints = Math.round(Math.max(0, Math.min(1, value.used_ratio)) * 10_000)
+  const usedPercent = usedPoints / 100
+  const remainingPercent = (10_000 - usedPoints) / 100
+  const reset = value.reset_time
   return {
-    ...(extra.window ? { window: extra.window } : {}),
+    window,
     used: usedPercent,
     limit: 100,
-    remaining: Math.max(0, Math.round((100 - usedPercent) * 100) / 100),
-    remainingPercent: Math.max(0, Math.min(100, Math.round((1 - ratio) * 10_000) / 100)),
+    remaining: remainingPercent,
+    remainingPercent,
     usedPercent,
-    ...(typeof value.reset_time === 'string' && value.reset_time.length > 0 ? { resetAt: value.reset_time } : {}),
+    ...(typeof reset === 'string' && Number.isFinite(Date.parse(reset)) ? { resetAt: reset } : {}),
   }
 }
 
-function windowKey(window) {
-  if (!window) return ''
-  if (window.unit === 'minute') return `${window.duration}min`
-  if (window.unit === 'hour') return `${window.duration}h`
-  if (window.unit === 'day') return `${window.duration}d`
-  if (window.unit === 'week') return `${window.duration * 7}d`
-  if (window.unit === 'month') return `month:${window.duration}`
-  return `${window.duration}${window.unit}`
+function addMonthlyBreakdown(row, total, code) {
+  if (!record(code) || !Number.isFinite(code.used_ratio)) return
+  // Check the raw ratios before rounding or clamping can mask an invalid share.
+  if (total.used_ratio < 0 || total.used_ratio > 1 || code.used_ratio < 0 || code.used_ratio > total.used_ratio) return
+  const totalPoints = Math.round(total.used_ratio * 10_000)
+  if (row.limit <= 0 || Math.round(row.used / row.limit * 10_000) !== totalPoints) return
+  // Different UTC offsets can describe the same reset instant.
+  const resets = [row.resetAt, total.reset_time, code.reset_time].filter(Boolean)
+  if (resets.some(reset => typeof reset !== 'string' || Date.parse(reset) !== Date.parse(resets[0]))) return
+  const codePoints = Math.round(code.used_ratio * 10_000)
+  row.codeUsedPercent = codePoints / 100
+  row.kimiUsedPercent = (totalPoints - codePoints) / 100
 }
 
+function mergeRatioWindows(summary, limits, usages) {
+  const legacy = [summary, ...limits].filter(Boolean)
+  const merge = (value, window) => {
+    const incoming = ratioUsageRow(value, window)
+    if (incoming === null) return null
+    const key = quotaWindowKey(window)
+    const existing = legacy.find(row => quotaWindowKey(row.window) === key)
+    if (existing) {
+      // Preserve counter-based values, names and reset times when both formats exist.
+      if (existing.resetAt === undefined && incoming.resetAt) existing.resetAt = incoming.resetAt
+      return existing
+    }
+    if (key === 'fiveHour') limits.unshift(incoming)
+    else limits.push(incoming)
+    return incoming
+  }
+  merge(usages.limit_5h, { duration: 5, unit: 'hour' })
+  merge(usages.limit_7d, { duration: 7, unit: 'day' })
+  const monthly = merge(usages.limit_month_total, { duration: 1, unit: 'month' })
+  if (monthly) addMonthlyBreakdown(monthly, usages.limit_month_total, usages.limit_month_code)
+}
+
+/** Normalize the official /usages payload into small client-owned JSON. */
 export function parseKimiUsage(payload) {
   if (!record(payload)) return { summary: null, limits: [], extraUsage: null }
   let summary = usageRow(payload.usage)
@@ -161,29 +180,7 @@ export function parseKimiUsage(payload) {
       if (row !== null) limits.push(row)
     }
   }
-  // Newer plans report ratio-based quotas under `usages`: `limit_5h` and
-  // `limit_7d` mirror the legacy windows when those are absent, and
-  // `limit_month_total` / `limit_month_code` carry the monthly limit and its
-  // Code share (the remainder is other Kimi usage). Never duplicate a window
-  // already returned in `usage` or `limits`.
-  if (record(payload.usages)) {
-    const seenWindows = new Set([summary, ...limits].map(row => windowKey(row?.window)).filter(Boolean))
-    const fiveHour = ratioUsageRow(payload.usages.limit_5h, { window: { duration: 5, unit: 'hour' } })
-    if (fiveHour !== null && !seenWindows.has('5h')) limits.unshift(fiveHour)
-    const sevenDay = ratioUsageRow(payload.usages.limit_7d, { window: { duration: 7, unit: 'day' } })
-    if (sevenDay !== null && !seenWindows.has('7d')) limits.push(sevenDay)
-    if (!seenWindows.has('month:1')) {
-      const monthTotal = ratioUsageRow(payload.usages.limit_month_total, { window: { duration: 1, unit: 'month' } })
-      if (monthTotal !== null) {
-        const monthCode = ratioUsageRow(payload.usages.limit_month_code)
-        if (monthCode !== null) {
-          monthTotal.codeUsedPercent = monthCode.usedPercent
-          monthTotal.kimiUsedPercent = Math.max(0, Math.round((monthTotal.usedPercent - monthCode.usedPercent) * 100) / 100)
-        }
-        limits.push(monthTotal)
-      }
-    }
-  }
+  if (record(payload.usages)) mergeRatioWindows(summary, limits, payload.usages)
   return {
     summary,
     limits,

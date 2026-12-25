@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Read ratio-based quota windows from `/coding/v1/usages` `usages` (`limit_5h`, `limit_7d`, `limit_month_total`, `limit_month_code`) so plans whose `limits` only return the 5-hour window also show monthly quota in Settings and `mo` beside the composer. Existing `usage`/`limits` rows are never duplicated; monthly rows show remaining %, used %, the Code / other Kimi used split, and reset time.
+- Show monthly quota in Settings and as `mo` beside the composer when Kimi Code reports it. Read five-hour, weekly, and monthly ratios from `usages` alongside the existing counts.
+- Merge equivalent windows, preserve counts and fill missing reset times. Show the Code and other Kimi shares of monthly usage when the reported amounts and reset times agree.
 
 ## 1.6.0 — 2026-12-22
 

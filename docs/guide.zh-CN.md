@@ -59,7 +59,9 @@ Kimi 开放平台的 [定价页](https://platform.kimi.com/docs/pricing/chat) �
 
 ## 额度说明
 
-设置页通过连接所在站点的 Kimi Code `/coding/v1/usages` 读取用量，展示响应中实际存在的剩余比例、已用量、重置时间和加量包信息。输入框按服务端返回结果紧凑显示短窗口、周窗口与月度窗口（`5h`、`7d`、`mo`），并按当前实现每 60 秒刷新。月度额度来自 `usages.limit_month_total`，其中 `limit_month_code` 表示 Code 占月度总量的已用比例。
+设置页通过连接所在站点的 Kimi Code `/coding/v1/usages` 读取用量，展示响应中实际存在的剩余比例、已用量、重置时间和加量包信息。输入框按服务端返回结果显示 5 小时、每周和每月的剩余额度（`5h`、`7d`、`mo`），每 60 秒刷新。
+
+同一周期同时返回计数和比例时，插件保留计数，按需补上缺失的重置时间。例如，168 小时和 7 天算同一个周期。设置页根据 `usages.limit_month_total` 和 `usages.limit_month_code` 显示 Code 和其他 Kimi 服务各自用掉的月度额度。如果缺少 Code 用量、拆分与总量矛盾或重置时间不一致，仍显示月度总量，省略拆分。
 
 `5h 82%　7d 64%` 仅是显示格式示例，不是你的余额，也不是所有账号都拥有这些窗口。没有可用读数时，到设置页刷新并查看错误；缺失数据不等于额度为零。实现见 [usage.js](../src/usage.js) 和 [client.jsx](../src/client.jsx)。
 
