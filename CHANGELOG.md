@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Show monthly quota in Settings and as `mo` beside the composer when Kimi Code reports it. Read five-hour, weekly, and monthly ratios from `usages` alongside the existing counts.
+- Merge equivalent windows, preserve counts and fill missing reset times. Show the Code and other Kimi shares of monthly usage when the reported amounts and reset times agree.
+
 ## 1.6.0 — 2026-12-22
 
 - Add **Kimi K3.2 Flash** (`k3.2-flash`) at the top of the **Kimi subscription** group. The [Kimi Code model guide](https://www.kimi.com/code/docs/en/kimi-code/models.html) lists up to 1,048,576 tokens of context and three reasoning levels (`low`, `high`, `max`). Thinking stays on and defaults to `high`. The DSH adapter supports text and image input.

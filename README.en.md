@@ -76,7 +76,7 @@ Details are in [Installation and compatibility](docs/guide.en.md#installation-an
 
 **Pick a model.** Starting with 1.6.0, you can select **Kimi K3.2 Flash** (`k3.2-flash`) under **Kimi subscription** in a new session. Kimi defaults to `high` if you leave the reasoning effort unset. See [Models and subscription access](docs/guide.en.md#models-and-subscription-access).
 
-**Check quota.** The composer can show a compact readout such as `5h 82%　7d 64%`; those numbers are examples, not an allowance promise. Open Settings for detailed usage, remaining percentages, resets, and booster information returned for your account.
+**Check quota.** The composer can show `5h 82%　7d 64%` or `5h 99%　mo 97%`, where `mo` means monthly quota remaining. The numbers are examples. Open Settings for usage, remaining percentages, reset times, and booster information. When the monthly total and Code usage are consistent, Settings also shows how much of the monthly allowance went to Code and other Kimi services.
 
 **Enable search deliberately.** Open **Settings → Kimi subscription → Web search**. The default is **Do not take over**; optionally select **Auto (route by model)** or **Always use Kimi search**. With the Codex subscription plugin installed, read [Search coexistence](docs/guide.en.md#web-search-and-codex-coexistence) first.
 

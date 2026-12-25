@@ -170,3 +170,14 @@ test('host keeps subscription route separate from generic kimi-coding configurat
   assert.match(runtime, /provider:\s*PROVIDER/u)
   assert.doesNotMatch(host, /registerConfigurableProviders/u)
 })
+
+test('client localizes the monthly quota label and Code/Kimi breakdown in both locales', async () => {
+  const source = await text('src/client.jsx')
+  const labels = [...source.matchAll(/^  monthlyQuota: '([^']*)',$/gmu)].map(match => match[1])
+  assert.equal(labels.length, 2)
+  const breakdowns = [...source.matchAll(/^  codeBreakdown: '([^']*)',$/gmu)].map(match => match[1])
+  assert.equal(breakdowns.length, 2)
+  for (const copy of breakdowns) {
+    for (const placeholder of ['{code}', '{kimi}']) assert.ok(copy.includes(placeholder), `codeBreakdown lacks ${placeholder}`)
+  }
+})
