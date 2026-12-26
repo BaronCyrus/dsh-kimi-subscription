@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { kimiCodingProvider } from '@earendil-works/pi-ai/providers/kimi-coding'
+
 import { DISPLAY_NAME, PROVIDER } from '../src/constants.js'
 import {
   createKimiSubscriptionProvider,
@@ -108,6 +110,9 @@ const additionalK3Ids = ['k3.2-flash', 'k3.1-pro', 'k3.1-pro-highspeed']
 
 test('K3.2 Flash and K3.1 Pro share the installed Kimi Code protocol and require thinking', () => {
   const models = createKimiSubscriptionProvider().getModels()
+  // pi-ai 1.11 (DSH 0.3) lists K3.1 Pro and K3.1 Pro Highspeed itself; the
+  // plugin keeps those upstream entries and only synthesizes the missing ones.
+  const upstream = new Map(kimiCodingProvider().getModels().map(model => [model.id, model]))
   const ids = models.map(model => model.id)
   assert.equal(new Set(ids).size, ids.length, 'model ids must be unique')
   const k3 = models.find(model => model.id === 'k3')
@@ -117,7 +122,7 @@ test('K3.2 Flash and K3.1 Pro share the installed Kimi Code protocol and require
     assert.equal(model.contextWindow, 1048576)
     assert.deepEqual(model.thinkingLevelMap, LOW_HIGH_MAX)
     assert.equal(model.reasoning, true)
-    assert.deepEqual(model.cost, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
+    assert.deepEqual(model.cost, upstream.has(id) ? upstream.get(id).cost : { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
     // The wire protocol, endpoint, and limits are k3's.
     assert.equal(model.api, k3.api)
     assert.equal(model.baseUrl, k3.baseUrl)

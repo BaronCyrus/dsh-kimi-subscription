@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Support DSH 0.3.0. Widen the DSH peer range to `>=0.1.1-rc.2 <0.4.0-0` and accept Cordis 4.2.1, schemastery 3.20.1, pi-ai 1.11.0, and React 19.3 client runtimes. The offline suite now runs against the published DSH 0.3.0-rc.4 host packages (`pnpm run test:dsh-0.3.0`): Loader/Connection activation and the WebServer authorization hook, model resolution and call preparation through the real `PiAiAdapter`, Kimi requests carrying the system prompt and tools, image projection and offload limits, and the retry policy through the real `llm-retry` executor over a Session constructed from writable Session data. pi-ai 1.11.0 already lists K3.1 Pro and K3.1 Pro Highspeed, so the plugin keeps those upstream entries and still supplies K3.2 Flash. No live model calls, credential reads, or desktop GUI verification.
+
 ## 1.6.1 — 2026-12-25
 
 - Show monthly quota in Settings and as `mo` beside the composer when Kimi Code reports it ([#9](https://github.com/BaronCyrus/dsh-kimi-subscription/pull/9)). Read five-hour, weekly, and monthly ratios from `usages` alongside the existing counts.
