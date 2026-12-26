@@ -40,7 +40,7 @@ DSH Host's credential service manages API keys and OAuth credentials. OAuth supp
 
 ## Models and subscription access
 
-The catalog comes from DSH's pi-ai Kimi Code provider. Both tested versions, `1.1.0` and `1.3.0`, include `k3`, `k3-256k`, `kimi-for-coding`, and `kimi-for-coding-highspeed`.
+The catalog comes from DSH's pi-ai Kimi Code provider. The tested pi-ai versions `1.1.0`, `1.3.0`, `1.9.0`, and `1.11.0` all include `k3`, `k3-256k`, `kimi-for-coding`, and `kimi-for-coding-highspeed`. Versions `1.9.0` and `1.11.0` also include K3.1 Pro and K3.1 Pro Highspeed. The plugin keeps both entries and adds only K3.2 Flash on those versions.
 
 Following the [Kimi Code model documentation](https://www.kimi.com/code/docs/en/kimi-code/models.html), the plugin fills in missing entries for **Kimi K3.2 Flash** (`k3.2-flash`), **Kimi K3.1 Pro** (`k3.1-pro`), and **Kimi K3.1 Pro Highspeed** (`k3.1-pro-highspeed`) ahead of `k3`. All three support up to `1048576` tokens of context and require thinking. Choose `low`, `high`, or `max`, or leave the effort unset for Kimi's default of `high`. Kimi recommends starting a new session when switching models.
 

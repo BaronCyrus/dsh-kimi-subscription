@@ -59,6 +59,10 @@ test('bundle contributes one host row and one DSH client module', async () => {
   assert.deepEqual(incompatiblePeers(manifest, '0.2.2-rc.1'), [])
   assert.deepEqual(incompatiblePeers(manifest, '0.2.3-alpha.2'), [])
   assert.deepEqual(incompatiblePeers(manifest, '0.3.0-rc.4'), [])
+  assert.deepEqual(incompatiblePeers(manifest, '0.3.0-rc.5'), [])
+  for (const version of ['18.3.1', '19.3.1']) {
+    assert.ok(semver.satisfies(version, manifest.peerDependencies.react), `React ${version}`)
+  }
   // The next line is still refused, so the range is a claim about the 0.3 line
   // rather than an unbounded "any future host" promise.
   assert.notDeepEqual(incompatiblePeers(manifest, '0.4.0-alpha.1'), [])
@@ -149,7 +153,12 @@ test('the host baseline loads one pi-ai for the host adapter and the plugin', as
   const { version: host } = JSON.parse(await readFile(adapterManifest, 'utf8'))
   const line = `${semver.major(host)}.${semver.minor(host)}.${semver.patch(host)}`
   const installed = JSON.parse(await readFile(join(plugin, 'package.json'), 'utf8'))
-  assert.equal(installed.version, JSON.parse(await text('compatibility.json')).piAi[line])
+  // The published rc.4 fixture and the rc.5 desktop app use different pi-ai versions.
+  const { piAi } = JSON.parse(await text('compatibility.json'))
+  assert.equal(installed.version, piAi[host] ?? piAi[line])
+  const { peerDependencies } = JSON.parse(await text('package.json'))
+  assert.ok(semver.satisfies(installed.version, peerDependencies[installed.name]),
+    `pi-ai ${installed.version} on DSH ${host} must be accepted by the plugin`)
 })
 
 // The extra runs under tests/hosts must reach the packages they name.

@@ -3,11 +3,12 @@
 packages:
   - tests/hosts/*
 
-# Each DSH release ships one pi-ai, which its llm-pi-ai adapter and this
-# plugin both load. Pair them the same way here; the adapters' own ranges
-# (^1.1.0 and ^1.3.0) would otherwise resolve to the newest pi-ai.
+# Each host fixture loads the same pi-ai for its adapter and the plugin.
+# Pin both combinations of DSH 0.3, since the desktop app bundles 1.9.0
+# while the 0.3.0-rc.4 registry fixture tests 1.11.0.
 overrides:
   '@deepseek-ai/dsh-llm-pi-ai@0.2.1-rc.5>@earendil-works/pi-ai': 1.1.0
   '@deepseek-ai/dsh-llm-pi-ai@0.2.2-rc.1>@earendil-works/pi-ai': 1.3.0
   '@deepseek-ai/dsh-llm-pi-ai@0.2.3-alpha.2>@earendil-works/pi-ai': 1.3.0
   '@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.4>@earendil-works/pi-ai': 1.11.0
+  '@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.5>@earendil-works/pi-ai': 1.9.0

@@ -110,7 +110,7 @@ const additionalK3Ids = ['k3.2-flash', 'k3.1-pro', 'k3.1-pro-highspeed']
 
 test('K3.2 Flash and K3.1 Pro share the installed Kimi Code protocol and require thinking', () => {
   const models = createKimiSubscriptionProvider().getModels()
-  // pi-ai 1.11 (DSH 0.3) lists K3.1 Pro and K3.1 Pro Highspeed itself; the
+  // pi-ai 1.9 and 1.11 list K3.1 Pro and K3.1 Pro Highspeed. The
   // plugin keeps those upstream entries and only synthesizes the missing ones.
   const upstream = new Map(kimiCodingProvider().getModels().map(model => [model.id, model]))
   const ids = models.map(model => model.id)
