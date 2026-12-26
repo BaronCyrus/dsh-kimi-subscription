@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { apply as applyRetry } from '@deepseek-ai/dsh-llm-retry'
-import { Session } from '@deepseek-ai/dsh-session'
 
 import { apply, PROVIDER } from '../src/index.js'
 
@@ -36,9 +35,24 @@ function pluginPolicy(t) {
   return registered.providerRetryPolicy(PROVIDER)
 }
 
-function retryHarness(t, policy) {
+// DSH 0.3 moved the Session class out of @deepseek-ai/dsh-session and
+// constructs it from writable Session data; earlier hosts keep the legacy
+// Session.create factory.
+async function createDetachedSession(id) {
+  const legacy = await import('@deepseek-ai/dsh-session')
+  if (typeof legacy.Session?.create === 'function') return legacy.Session.create(id)
+  const [{ checkSessionLog }, { ArraySessionData }, { Session }] = await Promise.all([
+    import('@deepseek-ai/dsh-session'),
+    import('@deepseek-ai/dsh-session-data'),
+    import('@deepseek-ai/dsh-session-store'),
+  ])
+  const log = checkSessionLog(id, undefined, undefined, undefined, 'snapshot')
+  return Session.fromData(new ArraySessionData(log, undefined), { mode: 'create' })
+}
+
+async function retryHarness(t, policy) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const session = Session.create('offline-kimi-retry-test')
+  const session = await createDetachedSession('offline-kimi-retry-test')
   const controller = new AbortController()
   const projections = new Map()
   // Replay the executor's own reducer over real, validated Session events.
@@ -149,7 +163,7 @@ test('registered adapter exposes a complete immutable retry policy', t => {
 
 for (const code of RETRYABLE_CODES) {
   test(`${code}: actual policy retries five times with finite default delays, then preserves the failure`, async t => {
-    const harness = retryHarness(t, pluginPolicy(t))
+    const harness = await retryHarness(t, pluginPolicy(t))
     // No providerRetryAfterMs: that would bypass the broken local-backoff path.
     const failure = { code, message: `Synthetic ${code} provider failure` }
     const originalError = new Error(failure.message)
@@ -174,7 +188,7 @@ for (const code of RETRYABLE_CODES) {
 }
 
 test('nonretryable QUOTA goes straight downstream without a retry event', async t => {
-  const harness = retryHarness(t, pluginPolicy(t))
+  const harness = await retryHarness(t, pluginPolicy(t))
   const failure = { code: 'QUOTA', message: 'Synthetic exhausted weekly quota' }
   const originalError = new Error(failure.message)
   let downstreamCalls = 0
@@ -187,13 +201,13 @@ test('nonretryable QUOTA goes straight downstream without a retry event', async 
 })
 
 test('finite providerRetryAfterMs is honored instead of local backoff', async t => {
-  const harness = retryHarness(t, pluginPolicy(t))
+  const harness = await retryHarness(t, pluginPolicy(t))
   const failure = { code: 'RATE_LIMIT', message: 'Synthetic rate limit', providerRetryAfterMs: 750 }
   await expectRetry(t, harness, failure, 1, 750)
 })
 
 test('providerRetryAfterMs above the policy cap is not retried', async t => {
-  const harness = retryHarness(t, pluginPolicy(t))
+  const harness = await retryHarness(t, pluginPolicy(t))
   const failure = { code: 'RATE_LIMIT', message: 'Synthetic long rate limit', providerRetryAfterMs: 10001 }
   const originalError = new Error(failure.message)
   let downstreamCalls = 0
@@ -207,7 +221,7 @@ test('providerRetryAfterMs above the policy cap is not retried', async t => {
 })
 
 test('cancellation during backoff never starts the scheduled retry', async t => {
-  const harness = retryHarness(t, pluginPolicy(t))
+  const harness = await retryHarness(t, pluginPolicy(t))
   const pending = harness.recover({ code: 'TIMEOUT', message: 'Synthetic timeout' })
   await harness.settle()
   if (harness.events().length === 0) await pending
@@ -221,7 +235,7 @@ test('cancellation during backoff never starts the scheduled retry', async t => 
 })
 
 test('a synthetic request can succeed after the first scheduled retry', async t => {
-  const harness = retryHarness(t, pluginPolicy(t))
+  const harness = await retryHarness(t, pluginPolicy(t))
   const originalError = new Error('Synthetic timeout before success')
   let attempts = 0
   async function run() {
@@ -246,7 +260,7 @@ test('a synthetic request can succeed after the first scheduled retry', async t 
 })
 
 test('negative control: unresolved policy reproduces the real Session serialization failure', async t => {
-  const harness = retryHarness(t, {
+  const harness = await retryHarness(t, {
     mode: 'normal',
     maxRetries: 2,
     retryableCodes: [...RETRYABLE_CODES],

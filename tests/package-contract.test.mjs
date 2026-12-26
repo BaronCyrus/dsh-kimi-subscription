@@ -58,9 +58,10 @@ test('bundle contributes one host row and one DSH client module', async () => {
   assert.deepEqual(incompatiblePeers(manifest, '0.2.1-rc.5'), [])
   assert.deepEqual(incompatiblePeers(manifest, '0.2.2-rc.1'), [])
   assert.deepEqual(incompatiblePeers(manifest, '0.2.3-alpha.2'), [])
-  // The next line is still refused, so the range is a claim about the 0.2 line
+  assert.deepEqual(incompatiblePeers(manifest, '0.3.0-rc.4'), [])
+  // The next line is still refused, so the range is a claim about the 0.3 line
   // rather than an unbounded "any future host" promise.
-  assert.notDeepEqual(incompatiblePeers(manifest, '0.3.0-rc.1'), [])
+  assert.notDeepEqual(incompatiblePeers(manifest, '0.4.0-alpha.1'), [])
   const compatibility = JSON.parse(await text('compatibility.json'))
   // One range governs every host peer, and the recorded acceptance range must
   // name it, so the metadata cannot drift away from what the gate reads.
