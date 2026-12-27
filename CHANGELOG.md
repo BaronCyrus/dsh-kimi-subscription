@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0 — 2026-12-27
 
 - DSH 0.3 can now load the Kimi subscription plugin ([#10](https://github.com/BaronCyrus/dsh-kimi-subscription/pull/10)). Earlier releases declared an upper bound that made DSH skip the plugin at startup. The DSH peer range now covers `>=0.1.1-rc.2 <0.4.0-0`.
 - Support the desktop combination of DSH 0.3.0-rc.5 and pi-ai 1.9.0 alongside DSH 0.3.0-rc.4 with pi-ai 1.11.0. Both catalogs supply K3.1 Pro and K3.1 Pro Highspeed. The plugin keeps those entries and adds K3.2 Flash. The peer ranges also accept Cordis 4.2.1, schemastery 3.20.1 and React 19.3.1.
