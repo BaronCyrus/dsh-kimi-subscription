@@ -60,12 +60,13 @@ test('bundle contributes one host row and one DSH client module', async () => {
   assert.deepEqual(incompatiblePeers(manifest, '0.2.3-alpha.2'), [])
   assert.deepEqual(incompatiblePeers(manifest, '0.3.0-rc.4'), [])
   assert.deepEqual(incompatiblePeers(manifest, '0.3.0-rc.5'), [])
+  assert.deepEqual(incompatiblePeers(manifest, '0.4.0-rc.1'), [])
+  assert.deepEqual(incompatiblePeers(manifest, '0.4.0'), [])
   for (const version of ['18.3.1', '19.3.1']) {
     assert.ok(semver.satisfies(version, manifest.peerDependencies.react), `React ${version}`)
   }
-  // The next line is still refused, so the range is a claim about the 0.3 line
-  // rather than an unbounded "any future host" promise.
-  assert.notDeepEqual(incompatiblePeers(manifest, '0.4.0-alpha.1'), [])
+  // Keep the next minor line out of the range, including its prereleases.
+  assert.notDeepEqual(incompatiblePeers(manifest, '0.5.0-alpha.1'), [])
   const compatibility = JSON.parse(await text('compatibility.json'))
   // One range governs every host peer, and the recorded acceptance range must
   // name it, so the metadata cannot drift away from what the gate reads.
@@ -81,6 +82,16 @@ test('bundle contributes one host row and one DSH client module', async () => {
   assert.match(patch, /name:\s*['"]dsh-kimi-subscription['"]/u)
   assert.match(build, /window\.__ModuleLoader__\.load/u)
 })
+
+if (process.env.DSH_KIMI_TEST_HOST === 'dsh-0.4.0') {
+  test('DSH 0.4 app-boot accepts the plugin without a compatibility exemption', async () => {
+    const { evaluatePluginCompatibility, getDshRuntimeVersion } = await import('@deepseek-ai/dsh-app-boot')
+    const manifest = JSON.parse(await text('package.json'))
+    assert.equal(getDshRuntimeVersion(), '0.4.0-rc.1')
+    assert.equal(evaluatePluginCompatibility(manifest), undefined)
+    assert.equal(evaluatePluginCompatibility(manifest, {}, '0.5.0-rc.1').exempted, false)
+  })
+}
 
 test('host owns its OAuth so no credential depends on transport decoding', async () => {
   const [runtime, oauth] = await Promise.all([text('src/pi-ai-runtime.js'), text('src/kimi-oauth.js')])
@@ -165,10 +176,14 @@ test('the host baseline loads one pi-ai for the host adapter and the plugin', as
 test('the suite runs on the host packages it names', async () => {
   const host = process.env.DSH_KIMI_TEST_HOST
   const manifest = JSON.parse(await text(host === undefined ? 'package.json' : `tests/hosts/${host}/package.json`))
-  for (const name of ['@deepseek-ai/cordis', '@deepseek-ai/cordis-plugin-loader', '@deepseek-ai/dsh-attachment-local', '@deepseek-ai/dsh-llm-pi-ai', '@earendil-works/pi-ai']) {
+  const { peerDependencies } = JSON.parse(await text('package.json'))
+  for (const name of ['@deepseek-ai/cordis', '@deepseek-ai/cordis-plugin-loader', '@deepseek-ai/schemastery', '@deepseek-ai/dsh-attachment-local', '@deepseek-ai/dsh-llm-pi-ai', '@earendil-works/pi-ai']) {
     const directory = packageDirectory(fileURLToPath(import.meta.resolve(name)))
     const { version } = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
     assert.equal(version, manifest.devDependencies[name], `${name} under ${host ?? 'the root baseline'}`)
+    if (peerDependencies[name]) {
+      assert.ok(semver.satisfies(version, peerDependencies[name], { includePrerelease: true }), `${name}@${version}`)
+    }
   }
 })
 

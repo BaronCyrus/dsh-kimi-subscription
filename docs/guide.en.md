@@ -6,9 +6,9 @@ This guide expands installation, access, search, and troubleshooting details. St
 
 ## Installation and compatibility
 
-The repository declares a DSH peer range of `>=0.1.1-rc.2 <0.4.0-0`. Recorded versions, dependencies, and validation scope are in [compatibility.json](../compatibility.json) and [package.json](../package.json). A declared range does not mean every version has passed complete GUI, sign-in, and live-model checks.
+The repository declares a DSH peer range of `>=0.1.1-rc.2 <0.5.0-0`. Recorded versions, dependencies, and validation scope are in [compatibility.json](../compatibility.json) and [package.json](../package.json). A declared range does not mean every version has passed complete GUI, sign-in, and live-model checks.
 
-**Missing Kimi subscription after upgrading to DSH 0.3?** DSH skips plugin versions through 1.6.1 at startup. Install `dsh-kimi-subscription@1.7.0` on the desktop app’s **Plugins** page, fully quit and restart DSH, then open **Settings → Kimi subscription**.
+**Missing Kimi subscription after upgrading DSH?** DSH 0.4.0-rc.1 requires plugin v1.8.0 or later. DSH 0.3 requires v1.7.0 or later. DSH skips older plugins at startup. Install `dsh-kimi-subscription@1.8.0` on the desktop app’s **Plugins** page, fully quit and restart DSH, then open **Settings → Kimi subscription**.
 
 **Desktop application (the only supported way):** open the app's **Plugins** page, click **Add plugin**, enter `dsh-kimi-subscription` as the **package name or address**, choose the **official** install source, then click **Install**. The same field also accepts a GitHub repository address or an absolute path to a local plugin directory.
 
@@ -17,10 +17,10 @@ The repository declares a DSH peer range of `>=0.1.1-rc.2 <0.4.0-0`. Recorded ve
 For a reproducible install, add the version in that same field (substitute the version you want):
 
 ```text
-dsh-kimi-subscription@1.7.0
+dsh-kimi-subscription@1.8.0
 ```
 
-A `dsh-kimi-subscription-1.7.0.tgz` downloaded from [GitHub Releases](https://github.com/BaronCyrus/dsh-kimi-subscription/releases/latest) can be installed from its absolute path instead, which suits offline or audited setups.
+A `dsh-kimi-subscription-1.8.0.tgz` downloaded from [GitHub Releases](https://github.com/BaronCyrus/dsh-kimi-subscription/releases/latest) can be installed from its absolute path instead, which suits offline or audited setups.
 
 **Other profiles (for example a scratch profile):** `dsh plugin --profile <name> add dsh-kimi-subscription@latest` still works for non-desktop profiles. Do **not** use it for `desktop`: the CLI refuses it outright (`profile "desktop" is managed exclusively by the Electron application`). Use the Plugins page above instead.
 
@@ -105,7 +105,7 @@ The intended composed route sends Kimi models to Kimi search, Codex models to th
 
 ## Updates and cleanup
 
-> **Upgrading from 1.3.9 or earlier:** install `dsh-kimi-subscription@1.7.0` on the Plugins page instead of clicking **Update plugin** in the old settings card. The old button bypasses pnpm's release-age policy: if the version it installs is less than 24 hours old, the profile refuses every other plugin install until that version is 24 hours old. After the install and a restart, the button is the fixed one, and later updates can use it.
+> **Upgrading from 1.3.9 or earlier:** install `dsh-kimi-subscription@1.8.0` on the Plugins page instead of clicking **Update plugin** in the old settings card. The old button bypasses pnpm's release-age policy: if the version it installs is less than 24 hours old, the profile refuses every other plugin install until that version is 24 hours old. After the install and a restart, the button is the fixed one, and later updates can use it.
 
 **Update.** Prefer **Settings → Kimi subscription → Update plugin** in the desktop app: it installs the exact version into the `desktop` profile with DSH's bundled pnpm and reads the version back from `package.json`, so a command that installed nothing never reads as success. The install keeps pnpm's release-age policy instead of overriding it: by default pnpm installs the version at once and records it in the profile's `minimumReleaseAgeExclude`; under a stricter pnpm policy the button says when the update can run. Local `link:` development installs cannot use that button; pull, test, and rebuild the checkout instead.
 
@@ -113,7 +113,7 @@ The desktop app owns its `desktop` profile exclusively, and `dsh plugin --profil
 
 ```sh
 cd "$HOME/.dsh/profiles/desktop"    # Windows: cd "$env:USERPROFILE\.dsh\profiles\desktop"
-pnpm add --save-exact dsh-kimi-subscription@1.7.0
+pnpm add --save-exact dsh-kimi-subscription@1.8.0
 ```
 
 Do not add `--config.minimumReleaseAge=0`. With an exact version pnpm records the exception itself; the override leaves a lockfile entry that makes every later plugin install in the profile fail until the version is 24 hours old.

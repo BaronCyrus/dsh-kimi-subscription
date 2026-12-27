@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — 2026-12-27
+
+- Support [DSH 0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1). DSH skipped earlier plugin versions at startup. Install `dsh-kimi-subscription@1.8.0` on the Plugins page and fully restart DSH.
+- Extend the DSH peer range to `>=0.1.1-rc.2 <0.5.0-0` and accept Cordis 4.3.0. The new offline tests use the host's own compatibility check and pair its adapter with pi-ai 1.11.0.
+- Test retries through `agent/request-finish` and check the 2000-pixel limit for tall screenshots on DSH 0.4.0-rc.1. The suite still covers the five previous DSH 0.2 and 0.3 hosts. No live model calls or desktop GUI tests.
+
 ## 1.7.0 — 2026-12-27
 
 - DSH 0.3 can now load the Kimi subscription plugin ([#10](https://github.com/BaronCyrus/dsh-kimi-subscription/pull/10)). Earlier releases declared an upper bound that made DSH skip the plugin at startup. The DSH peer range now covers `>=0.1.1-rc.2 <0.4.0-0`.

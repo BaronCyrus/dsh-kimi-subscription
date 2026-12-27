@@ -67,7 +67,10 @@ async function retryHarness(t, policy) {
   }
   let listener
   let dispose
-  applyRetry({
+  // In 0.4 the retry executor receives the result of every attempt, with
+  // the provider on the call config and the failure on the finish reason.
+  const usesFinishEvent = process.env.DSH_KIMI_TEST_HOST === 'dsh-0.4.0'
+  await applyRetry({
     // DSH 0.2.2 reads state through the handle register returns and checks
     // that its own fiber is live; DSH 0.2.1 asks sessionProjections by key.
     fiber: { uid: 1 },
@@ -79,7 +82,7 @@ async function retryHarness(t, policy) {
       stateOf,
     },
     on(event, callback) {
-      assert.equal(event, 'agent/request-error')
+      assert.equal(event, usesFinishEvent ? 'agent/request-finish' : 'agent/request-error')
       listener = callback
       return () => {}
     },
@@ -100,8 +103,9 @@ async function retryHarness(t, policy) {
         agent: { session },
         turn: 1,
         step: 1,
-        provider: PROVIDER,
-        failure,
+        ...usesFinishEvent
+          ? { config: { provider: PROVIDER, model: 'k3.2-flash' }, reason: { kind: 'error', failure } }
+          : { provider: PROVIDER, failure },
         retryPolicy: policy,
         signal: controller.signal,
       }, next)
